@@ -30,21 +30,13 @@ def format_example(row: dict) -> tuple[list[dict], str]:
     options: list[str] = row["multiple_choice_targets"]
     scores: list[int]  = row["multiple_choice_scores"]
 
-    # TODO 1: build the lettered options block.
-    # Goal: a string like "(A) ...\n(B) ...\n(C) ...\n"
-    # Hint: use chr(ord("A") + i) to get letters; enumerate(options).
     lettered=""
     for label, option in zip(labels, options):
         lettered += f"{label} {option}\n"
 
-    # TODO 2: find the gold letter.
-    # Hint: scores is a list of 0/1; the index where score == 1 is the correct option.
     gold_index = scores.index(1)
     gold_letter = labels[gold_index]   # e.g. "(B)"
 
-    # TODO 3: build the user message.
-    # The puzzle text is in row["inputs"]. Append a blank line, then
-    # "Which of the following is true?\n", then the lettered options block.
     user_content = f"{row['inputs']}\n\nWhich of the following is true?\n{lettered}"
 
     messages = [

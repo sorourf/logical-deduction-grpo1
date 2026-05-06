@@ -26,27 +26,27 @@ from model_loader import load_model_and_tokenizer
 from prompt_formatter import format_example
 
 
-# ---- hyperparameters --------------------------------------------------------
+# hyperparameters
 
-BATCH_PROMPTS    = 2          # B: number of distinct prompts per step
-GROUP_SIZE       = 8          # G: rollouts sampled per prompt
-MAX_NEW_TOKENS   = 1024        # cap on rollout length
-TEMPERATURE      = 1.0
-TOP_P            = 0.95
+BATCH_PROMPTS = 2          # B: number of distinct prompts per step
+GROUP_SIZE = 8          # G: rollouts sampled per prompt
+MAX_NEW_TOKENS = 1024        # cap on rollout length
+TEMPERATURE = 1.0
+TOP_P = 0.95
 
-LEARNING_RATE    = 1e-5
-CLIP_EPSILON     = 0.2
-NUM_STEPS        = 400
-LOG_EVERY        = 1
-SAVE_EVERY       = 50
-LOSS_VARIANT     = "grpo"     # "grpo" | "dr_grpo" | "bnpo"
+LEARNING_RATE = 1e-5
+CLIP_EPSILON = 0.2
+NUM_STEPS = 400
+LOG_EVERY = 1
+SAVE_EVERY = 50
+LOSS_VARIANT = "grpo"     # "grpo" | "dr_grpo" | "bnpo"
 
-OUTPUT_DIR       = "checkpoints"
-LOG_FILE         = "results/training_log1.json"
-SEED             = 0
+OUTPUT_DIR = "checkpoints"
+LOG_FILE = "results/training_log1.json"
+SEED = 0
 
 
-# ---- helpers ----------------------------------------------------------------
+# helpers
 
 def set_seed(seed):
     random.seed(seed)
@@ -82,7 +82,7 @@ def build_response_mask(full_ids, prompt_lens, pad_token_id):
     return (not_prompt & not_pad).float()
 
 
-# ---- main -------------------------------------------------------------------
+# main
 
 def main():
     set_seed(SEED)
@@ -112,14 +112,14 @@ def main():
         rows = [train_set[i] for i in random.sample(train_indices, BATCH_PROMPTS)]
         prompts, golds = build_prompt_batch(rows, tokenizer)
 
-        # --- 1. tokenize prompts (left-padded so generation is easy) ----------
+        #  1. tokenize prompts (left-padded so generation is easy) ----------
         tokenizer.padding_side = "left"
         prompt_ids = tokenizer(
             prompts, return_tensors="pt", padding=True, truncation=True, max_length=1024
         ).to(device)
         prompt_len = prompt_ids.input_ids.shape[1]
 
-        # --- 2. roll out G samples per prompt ---------------------------------
+        #  2. roll out G samples per prompt ---------------------------------
         model.eval()
         with torch.no_grad():
             generated = generate_responses(
@@ -145,7 +145,7 @@ def main():
         # repeat each gold letter G times so it lines up with B*G rollouts
         golds_repeated = [g for g in golds for _ in range(GROUP_SIZE)]
 
-        # --- 3. rewards & group-relative advantages ---------------------------
+        #  3. rewards & group-relative advantages ---------------------------
         rewards = calculate_rewards(responses, golds_repeated)               # (B*G,)
         rewards_grouped = rewards.reshape(BATCH_PROMPTS, GROUP_SIZE)
         means = rewards_grouped.mean(axis=1, keepdims=True)
@@ -153,7 +153,7 @@ def main():
         advantages = ((rewards_grouped - means) / stds).reshape(-1)          # (B*G,)
         advantages_t = torch.tensor(advantages, dtype=torch.float32, device=device)
 
-        # --- 4. log-probs (current policy and old policy) ---------------------
+        #  4. log-probs (current policy and old policy) ---------------------
         model.train()
         log_probs = calculate_logits(model, full_ids, full_attn)             # (B*G, L-1)
 
@@ -161,11 +161,11 @@ def main():
             with model.disable_adapter():
                 old_log_probs = calculate_logits(model, full_ids, full_attn)
 
-        # --- 5. response mask + broadcast advantages to per-token -------------
+        #  5. response mask + broadcast advantages to per-token -------------
         resp_mask = build_response_mask(full_ids, prompt_lens, pad_id)       # (B*G, L-1)
         adv_per_token = advantages_t.unsqueeze(-1).expand_as(log_probs)      # (B*G, L-1)
 
-        # --- 6. GRPO loss + step ----------------------------------------------
+        #  6. GRPO loss + step ----------------------------------------------
         loss = calculate_grpo_loss(
             log_probs        = log_probs,
             old_log_probs    = old_log_probs,

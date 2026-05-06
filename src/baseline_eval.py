@@ -1,25 +1,21 @@
 """
-Step 6: Evaluate the GRPO-trained adapter on BIG-bench logical_deduction
-validation, then compare to the baseline.
+Step 4: Zero-shot baseline accuracy of Qwen2.5-3B-Instruct on
+BIG-bench logical_deduction (full validation split).
 
-Run on the pod (after training):
-    python eval_trained.py
 """
 
 import json
 import os
 import torch
 from datasets import load_dataset
-from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from prompt_formatter import MODEL_NAME, format_example
 from scorer import score_letter_answer
 
-ADAPTER_DIR    = "checkpoints/step_250"
 RESULTS_DIR    = "results"
-OUTPUT_FILE    = os.path.join(RESULTS_DIR, "post_train_results_step250.json")
-MAX_NEW_TOKENS = 1024
+OUTPUT_FILE    = os.path.join(RESULTS_DIR, "baseline_results.json")
+MAX_NEW_TOKENS = 1024   # 512 was truncating verbose 5/7-object reasoning
 
 
 def pick_device_and_dtype():
@@ -35,15 +31,10 @@ def main():
     print(f"device={device} dtype={dtype}")
 
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+    model = AutoModelForCausalLM.from_pretrained(MODEL_NAME, torch_dtype=dtype).to(device)
+    model.eval()
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token_id = tokenizer.eos_token_id
-
-    print(f"loading base model {MODEL_NAME} ...")
-    base = AutoModelForCausalLM.from_pretrained(MODEL_NAME, torch_dtype=dtype).to(device)
-
-    print(f"loading LoRA adapter from {ADAPTER_DIR} ...")
-    model = PeftModel.from_pretrained(base, ADAPTER_DIR).to(device)
-    model.eval()
 
     eval_set = load_dataset("tasksource/bigbench", "logical_deduction")["validation"]
     n = len(eval_set)
@@ -90,7 +81,6 @@ def main():
     accuracy = correct / n
     summary = {
         "model":    MODEL_NAME,
-        "adapter":  ADAPTER_DIR,
         "n":        n,
         "correct":  correct,
         "accuracy": accuracy,
@@ -100,7 +90,7 @@ def main():
     with open(OUTPUT_FILE, "w") as f:
         json.dump(summary, f, indent=2)
 
-    print(f"\npost-train accuracy = {accuracy:.4f}  ({int(correct)}/{n})")
+    print(f"\naccuracy = {accuracy:.4f}  ({int(correct)}/{n})")
     print(f"saved -> {OUTPUT_FILE}")
 
 

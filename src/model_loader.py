@@ -14,7 +14,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from prompt_formatter import MODEL_NAME
 
 
-# ---- LoRA hyperparameters ---------------------------------------------------
+# LoRA hyperparameters
 
 LORA_R           = 16
 LORA_ALPHA       = 32

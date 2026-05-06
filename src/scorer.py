@@ -1,39 +1,25 @@
 """
-Step 3: Answer extractor + multiple-choice correctness scorer for BIG-bench.
+Answer extractor + multiple-choice correctness scorer for BIG-bench.
 
-Run directly to test against a few hand-written cases:
-    python scorer.py
 """
 
-from __future__ import annotations  # so `str | None` works on Python 3.9
+from __future__ import annotations  
 
 import re
 
 
 ANSWER_TAG_RE = re.compile(r"<answer>(.*?)</answer>", re.DOTALL)
-PAREN_RE      = re.compile(r"\(\s*([A-Ga-g])\s*\)")             # "(B)" or "( b )"
-WORD_RE       = re.compile(r"(?<![A-Za-z])([A-Ga-g])(?![A-Za-z])")  # standalone letter
+PAREN_RE      = re.compile(r"\(\s*([A-Ga-g])\s*\)")             
+WORD_RE       = re.compile(r"(?<![A-Za-z])([A-Ga-g])(?![A-Za-z])")  
 
 
 def extract_answer_text(response: str) -> str:
-    """Return the substring between <answer> and </answer>, or '' if absent."""
     m = ANSWER_TAG_RE.search(response)
     return m.group(1).strip() if m else ""
 
 
 def normalize_letter(text: str) -> str | None:
-    """
-    Pull the *unique* answer letter out of a free-form string.
-
-    Returns an uppercase letter ("A".."G") if exactly one candidate letter
-    appears, else None. Examples:
-        "(B)"                          -> "B"
-        "B"                            -> "B"
-        "b"                            -> "B"
-        "(B) The owl is the rightmost" -> "B"
-        "B or C"                       -> None   (ambiguous)
-        ""                             -> None
-    """
+ 
     # Tier 1: prefer a parenthesized letter like "(B)".
     matches = PAREN_RE.findall(text)
     if matches:
@@ -47,26 +33,14 @@ def normalize_letter(text: str) -> str | None:
 
 
 def score_letter_answer(response: str, gold_letter: str) -> float:
-    """
-    Top-level scorer used by the reward function.
 
-    Args:
-        response:    full model output (the part *after* the prompt).
-        gold_letter: from the prompt formatter, e.g. "(B)".
-
-    Returns:
-        1.0 if the predicted letter matches gold; 0.0 otherwise.
-    """
-    # TODO 3: pull text from <answer>...</answer>, then normalize to a single letter.
     inner = extract_answer_text(response)
     pred  = normalize_letter(inner)
 
-    # TODO 4: normalize gold from "(B)" -> "B" and compare.
     gold = normalize_letter(gold_letter)
     return 1.0 if (pred is not None and pred == gold) else 0.0
 
 
-# ---------- self-test ----------
 
 TEST_CASES = [
     # (model_response, gold_letter, expected_score)
