@@ -4,11 +4,11 @@ A from-scratch implementation of **GRPO** (Group Relative Policy Optimization, t
 
 ## Result
 
-| Setting | Validation accuracy | Correct |
+| Setting | Validation accuracy | 
 |---|---|---|
-| Baseline (Qwen2.5-3B-Instruct, zero-shot) | 39.67% | 119 / 300 |
-| **After GRPO (400 steps, G=8, lr=1e-5)** | **43.67%** | **131 / 300** |
-| **Δ** | **+4 pp** | **+12** |
+| Baseline (Qwen2.5-3B-Instruct, zero-shot) | 39.67% | 
+| **After GRPO (400 steps, G=8, lr=1e-5)** | **43.67%** | 
+| **Δ** | **+4 pp** |
 
 ## Project summary
 
